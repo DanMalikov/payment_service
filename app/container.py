@@ -7,15 +7,17 @@ from app.infrastructure.container import InfrastructureContainer
 class AppContainer(containers.DeclarativeContainer):
     """Базовый контейнер"""
 
-    config = providers.Configuration()
+    wiring_config = containers.WiringConfiguration(
+        modules=[
+            "app.presentation.payment_router",
+        ]
+    )
 
     infrastructure = providers.Container(
         InfrastructureContainer,
-        config=config,
     )
 
     application = providers.Container(
         ApplicationContainer,
         infrastructure=infrastructure,
-        config=config,
     )
