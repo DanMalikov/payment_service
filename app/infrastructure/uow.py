@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infrastructure.repositories import (
-    # OutboxRepository,
+    OutboxRepository,
     PaymentRepository,
 )
 
@@ -27,15 +27,15 @@ class _UnitOfWorkImplementation:
     def __init__(self, session: AsyncSession):
         self._session = session
         self._payment_repo = PaymentRepository(session)
-        # self._outbox_repo = OutboxRepository(session)
+        self._outbox_repo = OutboxRepository(session)
 
     @property
     def payments(self) -> PaymentRepository:
         return self._payment_repo
 
-    # @property
-    # def outbox(self) -> OutboxRepository:
-    #     return self._outbox_repo
+    @property
+    def outbox(self) -> OutboxRepository:
+        return self._outbox_repo
 
     async def commit(self):
         await self._session.commit()

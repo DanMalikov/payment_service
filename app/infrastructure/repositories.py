@@ -1,10 +1,11 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.dto import PaymentDTO
-from app.infrastructure.models import Payment
+from app.infrastructure.models import OutboxEvent, OutboxStatus, Payment, PaymentStatus
 
 
 class PaymentRepository:
@@ -45,6 +46,27 @@ class PaymentRepository:
 
         return self._convert_to_dto(payment)
 
+    async def update_status(
+        self,
+        payment_id: UUID,
+        status: PaymentStatus,
+    ) -> PaymentDTO:
+        result = await self._session.execute(
+            select(Payment).where(Payment.id == payment_id)
+        )
+        payment = result.scalar_one_or_none()
+
+        if payment is None:
+            raise ValueError(f"Платеж {payment_id} не найден")
+
+        payment.status = status
+        payment.processed_at = datetime.now(UTC)
+
+        await self._session.flush()
+        await self._session.refresh(payment)
+
+        return self._convert_to_dto(payment)
+
     @staticmethod
     def _convert_to_dto(payment: Payment) -> PaymentDTO:
         return PaymentDTO(
@@ -60,4 +82,61 @@ class PaymentRepository:
         )
 
 
-# class OutboxRepository: ...
+class OutboxRepository:
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
+    async def create_payment_created_event(self, payment: PaymentDTO) -> OutboxEvent:
+        event = OutboxEvent(
+            event_type="payment.created",
+            payment_id=payment.id,
+            payload={
+                "payment_id": str(payment.id),
+            },
+        )
+
+        self._session.add(event)
+        await self._session.flush()
+        await self._session.refresh(event)
+
+        return event
+
+    async def get_new_events(self, limit: int = 100) -> list[OutboxEvent]:
+        result = await self._session.execute(
+            select(OutboxEvent)
+            .where(OutboxEvent.status == OutboxStatus.NEW)
+            .order_by(OutboxEvent.created_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+
+        return list(result.scalars().all())
+
+    async def mark_as_published(self, event_id: UUID) -> None:
+        event = await self._get_event(event_id)
+        if event is None:
+            raise ValueError(f"Outbox event {event_id} not found")
+
+        event.status = OutboxStatus.PUBLISHED
+        event.published_at = datetime.now(UTC)
+
+    async def mark_as_failed(self, event_id: UUID) -> None:
+        event = await self._get_event(event_id)
+        if event is None:
+            raise ValueError(f"Outbox event {event_id} not found")
+
+        event.status = OutboxStatus.FAILED
+        event.attempts += 1
+
+    async def increment_attempts(self, event_id: UUID) -> None:
+        event = await self._get_event(event_id)
+        if event is None:
+            raise ValueError(f"Outbox event {event_id} not found")
+
+        event.attempts += 1
+
+    async def _get_event(self, event_id: UUID) -> OutboxEvent | None:
+        result = await self._session.execute(
+            select(OutboxEvent).where(OutboxEvent.id == event_id)
+        )
+        return result.scalar_one_or_none()

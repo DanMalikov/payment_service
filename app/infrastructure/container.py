@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.config import settings
-from app.infrastructure.message_broker.rabbit_consumer import RabbitConsumerService
 from app.infrastructure.message_broker.rabbit_producer import RabbitProducerService
 from app.infrastructure.uow import UnitOfWork
 
@@ -35,4 +34,3 @@ class InfrastructureContainer(containers.DeclarativeContainer):
     )
 
     rabbit_producer = providers.Singleton(RabbitProducerService)
-    rabbit_consumer = providers.Singleton(RabbitConsumerService)

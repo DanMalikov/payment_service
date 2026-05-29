@@ -12,6 +12,14 @@ class Settings(BaseSettings):
 
     api_key: str
 
+    rabbitmq_url: str
+    webhook_timeout_seconds: float
+    webhook_max_attempts: int
+    consumer_max_attempts: int
+
+    outbox_batch_size: int
+    outbox_poll_interval_seconds: float
+
     @property
     def get_db_string(self) -> str:
         return (

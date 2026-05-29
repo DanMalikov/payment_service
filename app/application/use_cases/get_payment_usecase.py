@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class GetPaymentUseCase:
-    """Use case для получения платежа"""
+    """Сценарий получения платежа."""
 
     def __init__(self, unit_of_work: UnitOfWork):
         self._unit_of_work = unit_of_work

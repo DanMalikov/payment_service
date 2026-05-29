@@ -3,7 +3,7 @@ from app.infrastructure.uow import UnitOfWork
 
 
 class CreatePaymentUseCase:
-    """Use case для создания платежа"""
+    """Сценарий создания платежа."""
 
     def __init__(self, unit_of_work: UnitOfWork):
         self._unit_of_work = unit_of_work
@@ -25,6 +25,8 @@ class CreatePaymentUseCase:
                 payload=payload,
                 idempotency_key=idempotency_key,
             )
+
+            await uow.outbox.create_payment_created_event(created_payment)
 
             await uow.commit()
 
